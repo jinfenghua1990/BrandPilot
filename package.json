@@ -1,0 +1,20 @@
+{
+  "name": "brandpilot",
+  "private": true,
+  "packageManager": "pnpm@10.17.1",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "clean": "turbo run clean",
+    "db:migrate": "pnpm --filter @brandpilot/api db:migrate",
+    "db:generate": "pnpm --filter @brandpilot/api db:generate"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.0",
+    "typescript": "^5.8.0"
+  },
+  "dependencies": {
+    "http-proxy": "^1.18.1"
+  }
+}
