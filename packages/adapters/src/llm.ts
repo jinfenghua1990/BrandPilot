@@ -1,4 +1,4 @@
-import { getConfig } from '../config.js';
+import { getConfig } from '@brandpilot/config';
 
 export interface LLMResult { title: string; body: string; image_prompt: string; raw: string; }
 export interface LLMAdapter { generateCopy(brand: string, topic: string, platform: string): Promise<LLMResult>; }

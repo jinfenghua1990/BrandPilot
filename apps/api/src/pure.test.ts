@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractLLMJson } from './adapters/llm.js';
+import { extractLLMJson } from '@brandpilot/adapters';
 import { computePublishDelayMs } from './routes/publish.js';
 
 describe('extractLLMJson（多协议 LLM 返回解析）', () => {

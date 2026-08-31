@@ -21,6 +21,12 @@ importers:
 
   apps/api:
     dependencies:
+      '@brandpilot/adapters':
+        specifier: workspace:*
+        version: link:../../packages/adapters
+      '@brandpilot/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@brandpilot/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -104,6 +110,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@brandpilot/adapters':
+        specifier: workspace:*
+        version: link:../../packages/adapters
       '@brandpilot/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -129,6 +138,32 @@ importers:
       tsx:
         specifier: ^4.23.0
         version: 4.23.12
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
+
+  packages/adapters:
+    dependencies:
+      '@brandpilot/config':
+        specifier: workspace:*
+        version: link:../config
+      playwright:
+        specifier: ^1.62.0
+        version: 1.62.1
+      zod:
+        specifier: ^3.24.0
+        version: 3.25.76
+    devDependencies:
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
+
+  packages/config:
+    dependencies:
+      zod:
+        specifier: ^3.24.0
+        version: 3.25.76
+    devDependencies:
       typescript:
         specifier: ^5.8.0
         version: 5.9.3

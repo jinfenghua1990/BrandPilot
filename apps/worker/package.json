@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@brandpilot/adapters": "workspace:*",
     "@brandpilot/contracts": "workspace:*",
     "bullmq": "^5.50.0",
     "drizzle-orm": "^0.41.0",

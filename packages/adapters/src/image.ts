@@ -1,4 +1,4 @@
-import { getConfig } from '../config.js';
+import { getConfig } from '@brandpilot/config';
 
 export type GeneratedImage = { data: Buffer; mimeType: string; extension: string };
 export interface ImageAdapter { generateImage(prompt: string, count?: number): Promise<GeneratedImage[]>; }

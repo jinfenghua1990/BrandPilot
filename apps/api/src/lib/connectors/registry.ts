@@ -6,8 +6,8 @@ import { eq } from 'drizzle-orm';
 import { getConfig } from '../../config.js';
 import { db } from '../../db/index.js';
 import { connectorConfigs } from '../../db/schema.js';
-import { getLLMAdapter } from '../../adapters/llm.js';
-import { getPublishAdapter } from '../../adapters/publish.js';
+import { getLLMAdapter } from '@brandpilot/adapters';
+import { getPublishAdapter } from '@brandpilot/adapters';
 import { runAudit } from '../../services/auditEngine.js';
 import type {
   ConnectorContext, ConnectorFinding, ConnectorHealth, ConnectorResult, ContentConnector,

@@ -15,6 +15,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@brandpilot/adapters": "workspace:*",
+    "@brandpilot/config": "workspace:*",
     "@brandpilot/contracts": "workspace:*",
     "@hono/node-server": "^2.1.1",
     "@hono/zod-validator": "^0.5.0",

@@ -38,7 +38,8 @@ export const assets = pgTable('assets', {
 
 export const contentItems = pgTable('content_items', {
   id: uuid('id').primaryKey().defaultRandom(),
-  brand_id: uuid('brand_id').notNull().references(() => brands.id, { onDelete: 'cascade' }),
+  // restrict：删品牌不应静默级联清空该品牌全部内容，需先显式处理内容
+  brand_id: uuid('brand_id').notNull().references(() => brands.id, { onDelete: 'restrict' }),
   title: varchar('title', { length: 255 }).notNull(),
   body: text('body').default('').notNull(),
   platforms: jsonb('platforms').default([]).notNull(),
@@ -88,7 +89,8 @@ export const generationTasks = pgTable('generation_tasks', {
 export const publishJobs = pgTable('publish_jobs', {
   id: uuid('id').primaryKey().defaultRandom(),
   content_id: uuid('content_id').notNull().references(() => contentItems.id, { onDelete: 'cascade' }),
-  platform_account_id: uuid('platform_account_id').notNull().references(() => platformAccounts.id),
+  // restrict：有历史发布任务的账号不可直接删除，否则删账号时 FK 违规 500
+  platform_account_id: uuid('platform_account_id').notNull().references(() => platformAccounts.id, { onDelete: 'restrict' }),
   status: varchar('status', { length: 40 }).default('pending').notNull(),
   // 定时发布（自 5174 SCHEDULE 语义迁移）：未来时间则入队 delayed，到点自动执行
   scheduled_at: timestamp('scheduled_at', { withTimezone: true }),

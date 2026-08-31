@@ -167,7 +167,7 @@ export const assetRoutes = new Hono()
     return c.json({ ok: true });
   })
   .post('/:id/regenerate', requirePermission('create'), async (c) => {
-    const { getImageAdapter } = await import('../adapters/image.js');
+    const { getImageAdapter } = await import('@brandpilot/adapters');
     const adapter = getImageAdapter();
     const [existing] = await db.select().from(assets).where(eq(assets.id, c.req.param('id'))).limit(1);
     if (!existing) return c.json({ error: '素材不存在' }, 404);

@@ -5,7 +5,7 @@ import { existsSync } from 'fs';
 import { join } from 'path';
 import { randomUUID } from 'crypto';
 import { db, contentItems, generationTasks, assets } from './db.js';
-import { getImageAdapter } from '../../api/src/adapters/image.js';
+import { getImageAdapter } from '@brandpilot/adapters';
 import { redisConnection as connection, assetDir } from './env.js';
 
 const MAX_REFERENCE_BYTES = 10 * 1024 * 1024;
@@ -57,7 +57,7 @@ async function callLLM(brand: string, topic: string, platform: string, reference
 
   // 无参考素材时走多协议 LLM 网关适配器（LLM_PROTOCOL 生效）；有图片参考时维持 openai-compatible 视觉链路
   if (!referenceParts.length) {
-    const { getLLMAdapter } = await import('../../api/src/adapters/llm.js');
+    const { getLLMAdapter } = await import('@brandpilot/adapters');
     return await getLLMAdapter().generateCopy(brand, topic, platform);
   }
 
