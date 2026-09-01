@@ -36,6 +36,20 @@
       "when": 1788192055352,
       "tag": "0004_fk_restrictions",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1788242273190,
+      "tag": "0005_baseline_after_fk_restrictions",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1788242494754,
+      "tag": "0006_full_resync_baseline",
+      "breakpoints": true
     }
   ]
 }
