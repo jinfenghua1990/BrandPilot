@@ -31,7 +31,8 @@ function parseLLMContent(content: unknown): { title: string; body: string; image
 }
 
 async function callLLM(brand: string, topic: string, platform: string, references: ReferenceAsset[] = []) {
-  const baseUrl = process.env.LLM_BASE_URL || 'http://127.0.0.1:9000/_llm_api/v1';
+  // LLM 端点由部署方显式配置；不再内置任何第三方/其他项目的默认地址
+  const baseUrl = process.env.LLM_BASE_URL || '';
   const key = process.env.LLM_API_KEY || '';
   const model = process.env.LLM_MODEL || 'gpt-4o-mini';
   let remaining = MAX_REFERENCE_BYTES;
@@ -55,11 +56,12 @@ async function callLLM(brand: string, topic: string, platform: string, reference
   ].join('\n');
   const userContent = referenceParts.length ? [{ type: 'text', text: prompt }, ...referenceParts] : prompt;
 
-  // 无参考素材时走多协议 LLM 网关适配器（LLM_PROTOCOL 生效）；有图片参考时维持 openai-compatible 视觉链路
+  // 无参考素材时走多协议适配器（LLM_PROTOCOL 生效）；有图片参考时走 openai-compatible 视觉链路
   if (!referenceParts.length) {
     const { getLLMAdapter } = await import('@brandpilot/adapters');
     return await getLLMAdapter().generateCopy(brand, topic, platform);
   }
+  if (!baseUrl) throw new Error('带图片参考的创作需要配置 LLM_BASE_URL（OpenAI 兼容端点），未发起外部调用');
 
   const response = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
     method: 'POST',

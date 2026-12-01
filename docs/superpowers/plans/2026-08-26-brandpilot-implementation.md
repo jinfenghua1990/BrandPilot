@@ -223,10 +223,11 @@ DATABASE_URL=postgresql://localhost:5432/brandpilot
 # Redis
 REDIS_URL=redis://localhost:6379
 
-# LLM Gateway (OpenAI 兼容)
-LLM_BASE_URL=http://127.0.0.1:9000/_llm_api/v1
+# LLM 网关（可选，留空则不发起外部调用；由部署方指定 OpenAI 兼容端点）
+LLM_BASE_URL=
 LLM_API_KEY=your-key-here
 LLM_MODEL=gpt-4o-mini
+LLM_PROTOCOL=openai-compatible
 
 # Image Generation (stub — configure when decided)
 IMAGE_GEN_PROVIDER=
@@ -234,10 +235,6 @@ IMAGE_GEN_API_KEY=
 
 # Auth
 JWT_SECRET=replace-with-a-random-string
-
-# AIROBOT gateway (for migration)
-AIROBOT_URL=http://127.0.0.1:9000
-AIROBOT_API_READ_KEY=
 
 # Server
 PORT=9102
@@ -845,7 +842,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().default('postgresql://localhost:5432/brandpilot'),
   REDIS_URL: z.string().default('redis://localhost:6379'),
   JWT_SECRET: z.string().default('dev-only-secret'),
-  LLM_BASE_URL: z.string().default('http://127.0.0.1:9000/_llm_api/v1'),
+  LLM_BASE_URL: z.string().default(''),
   LLM_API_KEY: z.string().default(''),
   LLM_MODEL: z.string().default('gpt-4o-mini'),
   IMAGE_GEN_PROVIDER: z.string().default(''),

@@ -39,7 +39,7 @@ export async function ensureOwnerExists() {
   });
 }
 
-/** 判断请求是否来自本机或局域网（回环 / 私网 IPv4）。来自代理（vite/8888）的请求表现为 127.0.0.1。 */
+/** 判断请求是否来自本机或局域网（回环 / 私网 IPv4）。来自开发代理（vite）的请求表现为 127.0.0.1。 */
 function isLanRequest(c: Context): boolean {
   const env = c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined;
   const addr = env?.incoming?.socket?.remoteAddress || '';

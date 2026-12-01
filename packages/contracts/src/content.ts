@@ -5,7 +5,10 @@ export const ContentStatus = z.enum([
   'scheduled', 'publishing', 'published', 'failed',
 ]);
 
-export const ContentPlatform = z.enum(['xiaohongshu', 'wechat_public', 'douyin']);
+export const ContentPlatform = z.enum([
+  'xiaohongshu', 'wechat_public', 'douyin',
+  'instagram', 'facebook', 'youtube', 'tiktok',
+]);
 export const ContentPlatforms = z.array(ContentPlatform).min(1);
 
 export const ContentSchema = z.object({

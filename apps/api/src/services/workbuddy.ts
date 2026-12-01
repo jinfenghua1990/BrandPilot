@@ -110,8 +110,8 @@ async function importBatch(batchPath: string, brandId: string, manifest: Manifes
 
 export async function syncWorkbuddy(): Promise<{ available_batches: number; results: any[] }> {
   if (!existsSync(batchRoot)) return { available_batches: 0, results: [] };
-  const [brand] = await db.select().from(brands).where(eq(brands.name, '卖咖啡的熊')).limit(1);
-  if (!brand) return { available_batches: 0, results: [{ status: 'FAILED', error: '未找到品牌：卖咖啡的熊' }] };
+  // 目标品牌可配置：manifest.brand_name 优先，其次环境变量，最后回退默认品牌；不再写死单一品牌。
+  const configuredName = process.env.WORKBUDDY_BRAND_NAME || '卖咖啡的熊';
   const entries = await readdir(batchRoot, { withFileTypes: true });
   const ready = entries.filter((entry) => entry.isDirectory()).map((entry) => join(batchRoot, entry.name)).filter((path) => existsSync(join(path, 'manifest.json')) && (existsSync(join(path, '.complete')) || existsSync(join(path, '.ready'))));
   const results: any[] = [];
@@ -120,6 +120,12 @@ export async function syncWorkbuddy(): Promise<{ available_batches: number; resu
       const raw = await readFile(join(path, 'manifest.json'));
       const rawText = raw.toString('utf8');
       const manifest = JSON.parse(rawText) as Manifest;
+      const targetName = manifest.brand_name || configuredName;
+      const [brand] = await db.select().from(brands).where(eq(brands.name, targetName)).limit(1);
+      if (!brand) {
+        results.push({ external_id: manifest.batch_id || path.split('/').pop(), status: 'FAILED', error: `未找到品牌：${targetName}（请先在品牌管理中创建，或设置 WORKBUDDY_BRAND_NAME）` });
+        continue;
+      }
       const fingerprint = createHash('sha256').update(rawText).digest('hex');
       results.push(await importBatch(path, brand.id, manifest, fingerprint));
     } catch (error: any) { results.push({ external_id: path.split('/').pop(), status: 'FAILED', error: error.message }); }

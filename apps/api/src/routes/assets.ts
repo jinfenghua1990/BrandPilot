@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { createReadStream, existsSync } from 'fs';
 import { mkdir, rename, unlink, writeFile } from 'fs/promises';
 import { basename, dirname, extname, join, resolve, relative, isAbsolute } from 'path';
@@ -16,7 +16,10 @@ const ORIGINS = new Set(['USER_ORIGINAL', 'AI_GENERATED', 'HISTORICAL_ARCHIVE', 
 
 export const assetRoutes = new Hono()
   .get('/', async (c) => {
-    const result = await db.select().from(assets).where(eq(assets.is_trashed, false)).orderBy(assets.created_at);
+    const brandId = c.req.query('brand_id');
+    const conditions: any[] = [eq(assets.is_trashed, false)];
+    if (brandId) conditions.push(eq(assets.brand_id, brandId));
+    const result = await db.select().from(assets).where(and(...conditions)).orderBy(assets.created_at);
     return c.json(result);
   })
   .get('/trash', async (c) => {
@@ -102,7 +105,10 @@ export const assetRoutes = new Hono()
     const name = typeof body.name === 'string' ? body.name.trim() : undefined;
     const category = typeof body.category === 'string' ? body.category.trim() : undefined;
     const origin = typeof body.origin === 'string' ? body.origin : undefined;
-    if (name === undefined && category === undefined && origin === undefined)
+    const purpose = typeof body.purpose === 'string' && ['MALL', 'MARKETING'].includes(body.purpose) ? body.purpose : undefined;
+    const review_status = typeof body.review_status === 'string' ? body.review_status.trim() : undefined;
+    const batch_id = typeof body.batch_id === 'string' ? body.batch_id : undefined;
+    if (name === undefined && category === undefined && origin === undefined && purpose === undefined && review_status === undefined && batch_id === undefined)
       return c.json({ error: '没有可更新的字段' }, 400);
     const [existing] = await db.select().from(assets).where(eq(assets.id, c.req.param('id'))).limit(1);
     if (!existing) return c.json({ error: '素材不存在' }, 404);
@@ -111,7 +117,13 @@ export const assetRoutes = new Hono()
     const nextCategory = category ?? existing.category;
     // 改名/改分类在只读旧源之上的工作台本地副本进行，旧系统原文件保持只读不改写
     const [result] = await db.update(assets)
-      .set({ name: nextName, category: nextCategory, origin: origin ?? existing.origin, updated_at: new Date() })
+      .set({
+        name: nextName, category: nextCategory, origin: origin ?? existing.origin,
+        purpose: purpose ?? existing.purpose,
+        review_status: review_status ?? existing.review_status,
+        batch_id: batch_id !== undefined ? batch_id : existing.batch_id,
+        updated_at: new Date(),
+      })
       .where(eq(assets.id, c.req.param('id'))).returning();
     const changed = [];
     if (name !== undefined && name !== existing.name) changed.push(`名称: ${existing.name} → ${name}`);

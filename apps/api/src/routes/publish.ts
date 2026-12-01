@@ -36,7 +36,15 @@ export function computePublishDelayMs(scheduledAt: string, now: number = Date.no
 }
 
 /** 单条内容的投递逻辑，供单条与批量发布共用。失败时抛 Error（message 可直接回给前端）。 */
-export async function enqueuePublish(content_id: string, platform_account_ids: string[], scheduledAt?: string) {
+export type PublishMeta = {
+  target_country?: string;
+  target_language?: string;
+  mode?: string;
+  copy_text?: string;
+  hashtags?: string;
+};
+
+export async function enqueuePublish(content_id: string, platform_account_ids: string[], scheduledAt?: string, meta: PublishMeta = {}) {
   const delayMs = scheduledAt ? computePublishDelayMs(scheduledAt) : null;
   const [content] = await db.select().from(contentItems).where(eq(contentItems.id, content_id)).limit(1);
   if (!content) throw new Error('内容不存在');
@@ -55,6 +63,11 @@ export async function enqueuePublish(content_id: string, platform_account_ids: s
         content_id, platform_account_id: account.id,
         status: delayMs !== null ? 'scheduled' : 'pending',
         scheduled_at: scheduledAt ? new Date(Date.parse(scheduledAt)) : null,
+        target_country: meta.target_country || '',
+        target_language: meta.target_language || '',
+        mode: meta.mode || 'api',
+        copy_text: meta.copy_text || '',
+        hashtags: meta.hashtags || '',
       }).returning();
       created.push(job);
     }
@@ -81,18 +94,35 @@ export async function enqueuePublish(content_id: string, platform_account_ids: s
 
 export const publishRoutes = new Hono()
   .get('/', async (c) => {
-    const result = await db.select().from(publishJobs).orderBy(desc(publishJobs.created_at));
-    return c.json(result);
+    const brandId = c.req.query('brand_id');
+    const all = await db.select().from(publishJobs).orderBy(desc(publishJobs.created_at));
+    if (!brandId) return c.json(all);
+    // 通过 content → brand 关联过滤，发布任务无直接 brand_id 列
+    const brandContents = await db.select({ id: contentItems.id }).from(contentItems).where(eq(contentItems.brand_id, brandId));
+    const idSet = new Set(brandContents.map((x) => x.id));
+    return c.json(all.filter((j) => idSet.has(j.content_id)));
+  })
+  // 发布渠道清单（公域平台 + 发布方式）
+  .get('/channels', async (c) => {
+    const { CHANNELS } = await import('@brandpilot/contracts');
+    return c.json(CHANNELS);
   })
   .post('/', requirePermission('publish'), zValidator('json', z.object({
     content_id: z.string().uuid(),
     platform_account_ids: z.array(z.string().uuid()).min(1),
     // 可选定时发布：ISO 时间戳，未来时间则入队 delayed
     scheduled_at: z.string().optional(),
+    target_country: z.string().optional(),
+    target_language: z.string().optional(),
+    mode: z.string().optional(),
+    copy_text: z.string().optional(),
+    hashtags: z.string().optional(),
   })), async (c) => {
-    const { content_id, platform_account_ids, scheduled_at } = c.req.valid('json');
+    const { content_id, platform_account_ids, scheduled_at, target_country, target_language, mode, copy_text, hashtags } = c.req.valid('json');
     try {
-      const jobs = await enqueuePublish(content_id, platform_account_ids, scheduled_at);
+      const jobs = await enqueuePublish(content_id, platform_account_ids, scheduled_at, {
+        target_country, target_language, mode, copy_text, hashtags,
+      });
       invalidateWorkbenchCache();
       return c.json(jobs, 201);
     } catch (e) {
@@ -119,6 +149,18 @@ export const publishRoutes = new Hono()
   .get('/:id/runs', async (c) => {
     const result = await db.select().from(publishRuns).where(eq(publishRuns.publish_job_id, c.req.param('id'))).orderBy(publishRuns.created_at);
     return c.json(result);
+  })
+  // 回填发布链接 / 文案（人工发布后登记，供发布队列记录）
+  .patch('/:id', requirePermission('publish'), async (c) => {
+    const body = await c.req.json().catch(() => ({}));
+    const patch: any = { updated_at: new Date() };
+    for (const key of ['post_url', 'copy_text', 'hashtags', 'target_country', 'target_language']) {
+      if (typeof body[key] === 'string') patch[key] = body[key];
+    }
+    const [row] = await db.update(publishJobs).set(patch)
+      .where(eq(publishJobs.id, c.req.param('id'))).returning();
+    if (!row) return c.json({ error: '发布任务不存在' }, 404);
+    return c.json(row);
   })
   // ---- 发布队列管理 ----
   .get('/:id/detail', async (c) => {

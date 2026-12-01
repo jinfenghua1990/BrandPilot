@@ -20,11 +20,12 @@ const envSchema = z.object({
   DATABASE_URL: z.string().default('postgresql://localhost:5432/brandpilot'),
   REDIS_URL: z.string().default('redis://localhost:6379'),
   JWT_SECRET: z.string().default('brandpilot-dev-secret'),
-  LLM_BASE_URL: z.string().default('http://127.0.0.1:9000/_llm_api/v1'),
+  // LLM 网关地址由部署方显式配置（留空则不发起外部调用）；不绑定任何特定项目/端口。
+  LLM_BASE_URL: z.string().default(''),
   LLM_API_KEY: z.string().default(''),
   LLM_MODEL: z.string().default('gpt-4o-mini'),
-  // 多协议 LLM 网关（自 5174 迁移）：openai-compatible | anthropic-messages | gemini-generate-content | ollama | airobot-workspace
-  LLM_PROTOCOL: z.enum(['openai-compatible', 'anthropic-messages', 'gemini-generate-content', 'ollama', 'airobot-workspace']).default('openai-compatible'),
+  // 多协议 LLM：openai-compatible | anthropic-messages | gemini-generate-content | ollama
+  LLM_PROTOCOL: z.enum(['openai-compatible', 'anthropic-messages', 'gemini-generate-content', 'ollama']).default('openai-compatible'),
   IMAGE_GEN_PROVIDER: z.string().default(''),
   IMAGE_GEN_BASE_URL: z.string().default(''),
   IMAGE_GEN_MODEL: z.string().default(''),

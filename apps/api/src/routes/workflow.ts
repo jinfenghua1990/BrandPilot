@@ -15,13 +15,13 @@ function nonEmptyIds(arr: unknown): boolean { return Array.isArray(arr) && arr.l
 const BatchIdsSchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(50) });
 
 // ---- 读取侧性能卸载：/workbench 是读多写少，用短 TTL 缓存避免每次请求都跑 6 个查询 ----
-const workbenchCache = { data: null as unknown, at: 0 };
+// 按品牌分键缓存，保证多品牌数据隔离。
+const workbenchCache = new Map<string, { data: unknown; at: number }>();
 const WB_TTL_MS = 3000;
 
 /** 写操作后主动失效，避免 3s TTL 内读到旧数据。发布/素材/内容路由也会调用。 */
 export function invalidateWorkbenchCache() {
-  workbenchCache.data = null;
-  workbenchCache.at = 0;
+  workbenchCache.clear();
 }
 
 async function loadContent(id: string) {
@@ -320,22 +320,32 @@ export const workflowRoutes = new Hono({ strict: false })
   // ---- 六阶段工作台概览（供前端一次加载）----
   .get('/workbench', async (c) => {
     const now = Date.now();
-    if (workbenchCache.data && now - workbenchCache.at < WB_TTL_MS) {
+    const brandId = c.req.query('brand_id') || '__all__';
+    const cached = workbenchCache.get(brandId);
+    if (cached && now - cached.at < WB_TTL_MS) {
       c.header('Cache-Control', 'max-age=2');
-      return c.json(workbenchCache.data);
+      return c.json(cached.data);
     }
-    const assetsRows = await db.select().from(assets).where(eq(assets.is_trashed, false)).orderBy(desc(assets.created_at));
-    const contents = await db.select().from(contentItems).orderBy(desc(contentItems.created_at));
+    const assetConds: any[] = [eq(assets.is_trashed, false)];
+    if (brandId !== '__all__') assetConds.push(eq(assets.brand_id, brandId));
+    const assetsRows = await db.select().from(assets).where(and(...assetConds)).orderBy(desc(assets.created_at));
+    const contents = brandId !== '__all__'
+      ? await db.select().from(contentItems).where(eq(contentItems.brand_id, brandId)).orderBy(desc(contentItems.created_at))
+      : await db.select().from(contentItems).orderBy(desc(contentItems.created_at));
     const jobRows = await db.select().from(publishJobs).orderBy(desc(publishJobs.created_at)).limit(100);
+    // 只保留当前品牌内容关联的发布任务
+    const contentIdSet = new Set(contents.map((s) => s.id));
+    const scopedJobs = brandId === '__all__' ? jobRows : jobRows.filter((j) => contentIdSet.has(j.content_id));
     // 取每条内容各自的最新审核结果：此前固定 limit 50，审核记录变多后旧内容的最新结果会被截掉，
     // 前端据此判断「审核✓」会出现永久假阴性。
     const recentAudits = await db.select().from(contentAudits).orderBy(desc(contentAudits.created_at)).limit(1000);
-    const audits = [...new Map(recentAudits.map((a) => [a.content_id, a])).values()];
+    const scopedAudits = brandId === '__all__' ? recentAudits : recentAudits.filter((a) => contentIdSet.has(a.content_id));
+    const audits = [...new Map(scopedAudits.map((a) => [a.content_id, a])).values()];
     const review = contents.filter((s) => s.status === 'review');
     const payload = {
       contents,
       assets: assetsRows,
-      publishJobs: jobRows,
+      publishJobs: scopedJobs,
       audits,
       steps: {
         assets: assetsRows.length,
@@ -348,8 +358,7 @@ export const workflowRoutes = new Hono({ strict: false })
         failed: contents.filter((s) => s.status === 'failed').length,
       },
     };
-    workbenchCache.data = payload;
-    workbenchCache.at = now;
+    workbenchCache.set(brandId, { data: payload, at: now });
     c.header('Cache-Control', 'max-age=2');
     return c.json(payload);
   });

@@ -3,7 +3,7 @@ import { getConfig } from '@brandpilot/config';
 export interface LLMResult { title: string; body: string; image_prompt: string; raw: string; }
 export interface LLMAdapter { generateCopy(brand: string, topic: string, platform: string): Promise<LLMResult>; }
 
-type Protocol = 'openai-compatible' | 'airobot-workspace' | 'anthropic-messages' | 'gemini-generate-content' | 'ollama';
+type Protocol = 'openai-compatible' | 'anthropic-messages' | 'gemini-generate-content' | 'ollama';
 
 const SYSTEM_PROMPT = '你是品牌内容编辑。输出简洁、真实、可审核的内容。';
 
@@ -39,8 +39,7 @@ function asText(value: unknown): string {
 }
 
 /**
- * 多协议 LLM 网关适配器（自 5174 Content Studio Next 迁移）：
- * openai-compatible / anthropic-messages / gemini-generate-content / ollama / airobot-workspace。
+ * 多协议 LLM 适配器：openai-compatible / anthropic-messages / gemini-generate-content / ollama。
  * 由 LLM_PROTOCOL 配置切换，默认 openai-compatible，未配置协议密钥时如实报错。
  */
 export class MultiProtocolLLMAdapter implements LLMAdapter {
@@ -48,7 +47,7 @@ export class MultiProtocolLLMAdapter implements LLMAdapter {
     const config = getConfig();
     const protocol = (config.LLM_PROTOCOL || 'openai-compatible') as Protocol;
     if (!config.LLM_BASE_URL) throw new Error('LLM_BASE_URL 未配置，未发起外部调用');
-    if (!config.LLM_API_KEY && protocol !== 'ollama' && protocol !== 'airobot-workspace') {
+    if (!config.LLM_API_KEY && protocol !== 'ollama') {
       throw new Error(`协议 ${protocol} 需要 LLM_API_KEY`);
     }
     const content = await this.dispatch(protocol, brand, topic, platform);
@@ -74,17 +73,6 @@ export class MultiProtocolLLMAdapter implements LLMAdapter {
           body: JSON.stringify({ model: config.LLM_MODEL, temperature: 0.7, messages }),
         });
         return String(data?.choices?.[0]?.message?.content || '');
-      }
-      case 'airobot-workspace': {
-        const data = await requestJson(`${base}/api/research-workspace/chat`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(config.LLM_API_KEY ? { Authorization: `Bearer ${config.LLM_API_KEY}` } : {}),
-          },
-          body: JSON.stringify({ messages, context: { source: 'brandpilot', output: 'content_json' } }),
-        });
-        return asText(data?.data?.content ?? data?.data?.message ?? data?.content ?? data?.message);
       }
       case 'anthropic-messages': {
         const data = await requestJson(`${base}/v1/messages`, {

@@ -3,7 +3,7 @@ import { api } from '../api';
 import { useStore } from '../store';
 import { MoveAssetModal } from '../components/MoveAssetModal';
 import { confirmDialog } from '../components/ConfirmDialog';
-import { BATCH_CATS } from '../constants';
+import { BATCH_CATS, categoriesOf, CHANNEL_LABELS } from '../constants';
 
 const STAGES = [
   { id: 'raw', label: '⓪ 原始库' },
@@ -24,7 +24,7 @@ const PUBLISH_STATUS: Record<string, string> = {
   scheduled: '已排期', pending: '等待中', drafting: '存草稿中', draft_saved: '草稿已保存',
   publishing: '发布中', published: '已发布', failed: '失败', cancelled: '已取消',
 };
-const PLATFORM_LABELS: Record<string, string> = { xiaohongshu: '小红书', wechat_public: '公众号', douyin: '抖音' };
+const PLATFORM_LABELS: Record<string, string> = CHANNEL_LABELS;
 const ORIGIN_LABELS: Record<string, string> = {
   USER_ORIGINAL: '原始素材', AI_GENERATED: 'AI 生成', HISTORICAL_ARCHIVE: '历史归档', NEEDS_REVIEW: '待归类',
 };
@@ -143,9 +143,9 @@ export function Workbench() {
   const [showConnectors, setShowConnectors] = useState(false);
 
   const load = useCallback(async () => {
-    try { const wb = await api.workbench(); setData(wb); }
+    try { const wb = await api.workbench(brand?.id); setData(wb); }
     catch (e) { setError((e as any)?.message); }
-  }, [setError]);
+  }, [setError, brand?.id]);
 
   useEffect(() => {
     setLoading(true);
@@ -311,8 +311,14 @@ export function Workbench() {
     } finally { setRawBusy(false); }
   };
 
-  // 素材库
-  const categories = useMemo<string[]>(() => Array.from(new Set((showTrash ? [] : data.assets).filter((a: CF) => a.category).map((a: CF) => String(a.category)))), [data.assets, showTrash]);
+  // 素材库：品牌分类体系优先，合并已在用的分类
+  const brandCats = useMemo<string[]>(() => categoriesOf(brand), [brand]);
+  const categories = useMemo<string[]>(() => Array.from(new Set([
+    ...brandCats,
+    ...(showTrash ? [] : data.assets).filter((a: CF) => a.category).map((a: CF) => String(a.category)),
+  ])), [brandCats, data.assets, showTrash]);
+  // 切换品牌后批量分类下拉重置到该品牌第一个分类，避免残留上一品牌的分类
+  useEffect(() => { if (brandCats.length && !brandCats.includes(batchCat)) setBatchCat(brandCats[0]); }, [brandCats]);
   // ①AI 素材库：唯一素材库（按分类筛选）
   const shownAssets = (showTrash ? [] : data.assets).filter((a: CF) => catFilter === 'ALL' || a.category === catFilter);
   const saveRename = async () => {
@@ -489,7 +495,7 @@ export function Workbench() {
                   <select value={rawBatchCat} onChange={(e) => setRawBatchCat(e.target.value)} aria-label="批量移动目标分类">
                     {(rawBatchLib === '原始库'
                       ? rawCats.filter((c: any) => c.name !== rawActive).map((c: any) => c.name)
-                      : (categories.length ? categories : BATCH_CATS)
+                      : categories
                     ).map((c: string) => <option key={c} value={c}>{c}</option>)}
                   </select>
                   <button className="btn btn-sm btn-primary" disabled={rawBusy || !rawBatchCat} onClick={batchMoveRaw}>{rawBusy ? '移动中…' : '批量移动'}</button>
@@ -589,7 +595,7 @@ export function Workbench() {
           defaultValue={rawMoveCat && rawMoveCat !== 'AI 素材库' ? rawMoveCat : movingRaw.category}
           groups={[
             { lib: '原始库', cats: rawCats.map((c: any) => c.name) },
-            { lib: 'AI 素材库', cats: categories.length ? categories : BATCH_CATS },
+            { lib: 'AI 素材库', cats: categories },
           ]}
           confirmLabel="移动归档"
           onConfirm={doMoveRaw}
@@ -633,7 +639,7 @@ export function Workbench() {
           <span className="batch-label">已选 <b>{selAssets.length}</b></span>
           <i className="batch-arrow">→</i>
           <select value={batchCat} onChange={(e) => setBatchCat(e.target.value)}>
-            {BATCH_CATS.map((c) => <option key={c} value={c}>{c}</option>)}
+            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           <button className="btn btn-primary" onClick={applyBatchCat}>批量归类</button>
           <button className="btn btn-ghost" onClick={() => setSelAssets([])}>取消</button>

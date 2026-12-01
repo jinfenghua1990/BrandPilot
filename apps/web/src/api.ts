@@ -52,7 +52,7 @@ export const api = {
   createAccount: (brandId: string, data: any) => request<any>(`/brands/${brandId}/accounts`, { method: 'POST', body: JSON.stringify({ ...data, brand_id: brandId }) }),
   deleteAccount: (brandId: string, accountId: string) => request<any>(`/brands/${brandId}/accounts/${accountId}`, { method: 'DELETE' }),
 
-  listAssets: () => request<any[]>('/assets'),
+  listAssets: (brandId?: string) => request<any[]>(`/assets${brandId ? '?brand_id=' + encodeURIComponent(brandId) : ''}`),
   listTrash: () => request<any[]>('/assets/trash'),
   uploadAsset: async (file: File, brandId?: string, origin = 'USER_ORIGINAL', category = '') => {
     const form = new FormData();
@@ -105,10 +105,12 @@ export const api = {
   deleteContent: (id: string) => request<any>(`/contents/${id}`, { method: 'DELETE' }),
   generateContent: (data: any) => request<any>('/contents/generate', { method: 'POST', body: JSON.stringify(data) }),
 
-  listPublishJobs: () => request<any[]>('/publish'),
-  createPublishJob: (data: { content_id: string; platform_account_ids: string[]; scheduled_at?: string }) =>
+  listPublishJobs: (brandId?: string) => request<any[]>(`/publish${brandId ? '?brand_id=' + encodeURIComponent(brandId) : ''}`),
+  createPublishJob: (data: { content_id: string; platform_account_ids: string[]; scheduled_at?: string; target_country?: string; target_language?: string; mode?: string; copy_text?: string; hashtags?: string }) =>
     request<any>('/publish', { method: 'POST', body: JSON.stringify(data) }),
   getPublishRuns: (jobId: string) => request<any[]>(`/publish/${jobId}/runs`),
+  listChannels: () => request<any[]>('/publish/channels'),
+  updatePublishJob: (id: string, data: any) => request<any>(`/publish/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   getWorkbuddyStatus: () => request<any>('/automation/workbuddy/status'),
   getWorkbuddyPlan: () => request<any>('/automation/workbuddy/plan'),
   syncWorkbuddy: () => request<any>('/automation/workbuddy/sync', { method: 'POST' }),
@@ -116,7 +118,7 @@ export const api = {
   // 六阶段工作台接口
   updateAsset: (id: string, data: any) => request<any>(`/assets/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   moveAsset: (id: string, category: string) => request<any>(`/assets/${id}/move`, { method: 'POST', body: JSON.stringify({ category }) }),
-  workbench: () => request<any>('/workflow/workbench'),
+  workbench: (brandId?: string) => request<any>(`/workflow/workbench${brandId ? '?brand_id=' + encodeURIComponent(brandId) : ''}`),
   contentTasks: (id: string) => request<any[]>(`/workflow/contents/${id}/tasks`),
   retryGenerate: (id: string) => request<any>(`/workflow/contents/${id}/generate/retry`, { method: 'POST' }),
   synthesizeContent: (id: string) => request<any>(`/workflow/contents/${id}/synthesize`, { method: 'POST' }),
@@ -163,4 +165,32 @@ export const api = {
   listContentMetrics: () => request<any[]>('/metrics'),
   contentMetricDetail: (id: string) => request<any>(`/metrics/${id}`),
   importMetrics: (items: any[]) => request<any>('/metrics/import', { method: 'POST', body: JSON.stringify({ items }) }),
+
+  // ===== 多品牌 AI 评审中心 =====
+  reviewQueue: (brandId?: string, status?: string, batchId?: string) => {
+    const q = new URLSearchParams();
+    if (brandId) q.set('brand_id', brandId);
+    if (status) q.set('status', status);
+    if (batchId) q.set('batch_id', batchId);
+    return request<any[]>(`/review/queue${q.toString() ? '?' + q : ''}`);
+  },
+  scoreAssets: (assetIds: string[], batchId?: string) =>
+    request<any>('/review/score', { method: 'POST', body: JSON.stringify({ asset_ids: assetIds, batch_id: batchId }) }),
+  reviewList: (brandId?: string, limit = 200) =>
+    request<any[]>(`/review/list${brandId ? '?brand_id=' + encodeURIComponent(brandId) + '&limit=' + limit : '?limit=' + limit}`),
+  reviewDuplicates: (brandId?: string) =>
+    request<any>(`/review/duplicates${brandId ? '?brand_id=' + encodeURIComponent(brandId) : ''}`),
+  reviewDecision: (id: string, decision: 'APPROVED' | 'REJECTED', note = '') =>
+    request<any>(`/review/${id}/decision`, { method: 'POST', body: JSON.stringify({ decision, note }) }),
+  reviewBatches: (brandId?: string) =>
+    request<any[]>(`/review/batches${brandId ? '?brand_id=' + encodeURIComponent(brandId) : ''}`),
+  createReviewBatch: (data: { brand_id: string; name: string; source?: string; note?: string }) =>
+    request<any>('/review/batches', { method: 'POST', body: JSON.stringify(data) }),
+  reviewFileUrl: (assetId: string) => `${BASE}/review/file/${assetId}`,
+
+  // ===== 本地生成 → 自动同步 / NAS 归档 =====
+  syncJobs: (brandId?: string, limit = 50) =>
+    request<any[]>(`/sync/jobs${brandId ? '?brand_id=' + encodeURIComponent(brandId) + '&limit=' + limit : '?limit=' + limit}`),
+  syncScan: (data: { brand_id: string; source_path: string; target_category?: string; batch_name?: string; copy_to_nas?: boolean }) =>
+    request<any>('/sync/scan', { method: 'POST', body: JSON.stringify(data) }),
 };

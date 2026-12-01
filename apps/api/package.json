@@ -11,7 +11,6 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
-    "db:import-legacy": "tsx src/db/import-legacy.ts",
     "test": "vitest run"
   },
   "dependencies": {

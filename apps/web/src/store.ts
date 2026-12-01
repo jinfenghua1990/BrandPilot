@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 interface BrandPilotState {
   brand: any | null;
+  brands: any[];
   assets: any[];
   contents: any[];
   publishJobs: any[];
@@ -9,6 +10,7 @@ interface BrandPilotState {
   error: string | null;
   view: string;
   setBrand: (brand: any | null) => void;
+  setBrands: (brands: any[]) => void;
   setAssets: (assets: any[]) => void;
   setContents: (contents: any[]) => void;
   setPublishJobs: (jobs: any[]) => void;
@@ -20,7 +22,7 @@ interface BrandPilotState {
 }
 
 export const useStore = create<BrandPilotState>((set) => ({
-  brand: null, assets: [], contents: [], publishJobs: [],
+  brand: null, brands: [], assets: [], contents: [], publishJobs: [],
   loading: false, error: null,
   // 位置持久化：刷新后停留在上次的页面
   view: (() => {
@@ -39,7 +41,15 @@ export const useStore = create<BrandPilotState>((set) => ({
     try { localStorage.setItem('bp_theme', next); } catch { /* ignore */ }
     set({ theme: next });
   },
-  setBrand: (brand) => set({ brand }),
+  // 品牌切换：持久化 active brand id，刷新后保持
+  setBrand: (brand) => {
+    try {
+      if (brand?.id) localStorage.setItem('bp_brand_id', brand.id);
+      else localStorage.removeItem('bp_brand_id');
+    } catch { /* ignore */ }
+    set({ brand });
+  },
+  setBrands: (brands) => set({ brands }),
   setAssets: (assets) => set({ assets }),
   setContents: (contents) => set({ contents }),
   setPublishJobs: (publishJobs) => set({ publishJobs }),
@@ -50,3 +60,8 @@ export const useStore = create<BrandPilotState>((set) => ({
     set({ view });
   },
 }));
+
+/** 读取持久化的品牌 id（供 App 初始化选择）；无则用第一个品牌。 */
+export function getPersistedBrandId(): string | null {
+  try { return localStorage.getItem('bp_brand_id'); } catch { return null; }
+}

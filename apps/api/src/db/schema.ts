@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, varchar, integer, boolean, timestamp, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, varchar, integer, boolean, timestamp, jsonb, real } from 'drizzle-orm/pg-core';
 
 export const brands = pgTable('brands', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -6,6 +6,16 @@ export const brands = pgTable('brands', {
   industry: varchar('industry', { length: 80 }).default('').notNull(),
   strategy: text('strategy').default('').notNull(),
   tone: text('tone').default('').notNull(),
+  // 多品牌平台扩展
+  slug: varchar('slug', { length: 80 }).default('').notNull(),
+  emoji: varchar('emoji', { length: 16 }).default('🏷️').notNull(),
+  accent: varchar('accent', { length: 24 }).default('#6c5ce7').notNull(),
+  categories: jsonb('categories').default([]).notNull(),       // [{name, desc?, usage?}]
+  prompt_templates: jsonb('prompt_templates').default([]).notNull(), // [{name, prompt}]
+  storage_config: jsonb('storage_config').default({}).notNull(),     // {watch_dir, nas_archive, r2_prefix}
+  review_weights: jsonb('review_weights').default({}).notNull(),     // {authenticity,brand_fit,quality,composition,platform_fit}
+  hard_gate_rules: jsonb('hard_gate_rules').default([]).notNull(),    // string[]
+  is_active: boolean('is_active').default(true).notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
@@ -30,10 +40,69 @@ export const assets = pgTable('assets', {
   file_size_bytes: integer('file_size_bytes').default(0).notNull(),
   origin: varchar('origin', { length: 40 }).default('USER_ORIGINAL').notNull(),
   category: varchar('category', { length: 80 }).default('').notNull(),
+  // 多品牌 / 评审中心扩展
+  batch_id: uuid('batch_id'),
+  fingerprint: varchar('fingerprint', { length: 64 }).default('').notNull(),
+  quality_score: real('quality_score').default(0).notNull(),
+  review_status: varchar('review_status', { length: 24 }).default('PENDING').notNull(),
+  purpose: varchar('purpose', { length: 24 }).default('MARKETING').notNull(), // MALL | MARKETING
+  source_path: text('source_path').default('').notNull(),
+  synced_at: timestamp('synced_at', { withTimezone: true }),
   is_trashed: boolean('is_trashed').default(false).notNull(),
   trashed_at: timestamp('trashed_at', { withTimezone: true }),
   created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// AI 生成批次（同批对比 / 追溯本地生成任务）
+export const assetBatches = pgTable('asset_batches', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  brand_id: uuid('brand_id').references(() => brands.id, { onDelete: 'cascade' }),
+  name: varchar('name', { length: 200 }).notNull(),
+  source: varchar('source', { length: 40 }).default('LOCAL').notNull(),
+  note: text('note').default('').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// AI 图片评审：五维加权评分 + 产品真实性硬性闸门 + 人工确认
+export const assetReviews = pgTable('asset_reviews', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  asset_id: uuid('asset_id').notNull().references(() => assets.id, { onDelete: 'cascade' }),
+  brand_id: uuid('brand_id').references(() => brands.id, { onDelete: 'cascade' }),
+  batch_id: uuid('batch_id'),
+  authenticity_score: real('authenticity_score'),
+  brand_fit_score: real('brand_fit_score'),
+  quality_score: real('quality_score'),
+  composition_score: real('composition_score'),
+  platform_fit_score: real('platform_fit_score'),
+  total_score: real('total_score').default(0).notNull(),
+  hard_gate_passed: boolean('hard_gate_passed').default(true).notNull(),
+  hard_gate_reason: text('hard_gate_reason').default('').notNull(),
+  ai_reasoning: text('ai_reasoning').default('').notNull(),
+  scoring_source: varchar('scoring_source', { length: 40 }).default('local').notNull(),
+  recommendation: varchar('recommendation', { length: 24 }).default('NORMAL').notNull(),
+  status: varchar('status', { length: 24 }).default('AI_SCORED').notNull(), // AI_SCORED | APPROVED | REJECTED
+  reviewer_note: text('reviewer_note').default('').notNull(),
+  reviewed_by: varchar('reviewed_by', { length: 120 }).default('').notNull(),
+  reviewed_at: timestamp('reviewed_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// 本地生成 → 自动归档 / NAS 同步任务记录
+export const syncJobs = pgTable('sync_jobs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  brand_id: uuid('brand_id').references(() => brands.id, { onDelete: 'cascade' }),
+  source_path: text('source_path').notNull(),
+  target_category: varchar('target_category', { length: 80 }).default('').notNull(),
+  status: varchar('status', { length: 24 }).default('RUNNING').notNull(),
+  detected: integer('detected').default(0).notNull(),
+  imported: integer('imported').default(0).notNull(),
+  deduped: integer('deduped').default(0).notNull(),
+  failed: integer('failed').default(0).notNull(),
+  error: text('error').default('').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  finished_at: timestamp('finished_at', { withTimezone: true }),
 });
 
 export const contentItems = pgTable('content_items', {
@@ -98,6 +167,13 @@ export const publishJobs = pgTable('publish_jobs', {
   platform_post_id: varchar('platform_post_id', { length: 255 }).default('').notNull(),
   error: text('error').default('').notNull(),
   attempt_count: integer('attempt_count').default(0).notNull(),
+  // 发布中心扩展
+  target_country: varchar('target_country', { length: 80 }).default('').notNull(),
+  target_language: varchar('target_language', { length: 40 }).default('').notNull(),
+  mode: varchar('mode', { length: 16 }).default('api').notNull(),       // api | export
+  copy_text: text('copy_text').default('').notNull(),
+  hashtags: text('hashtags').default('').notNull(),
+  post_url: text('post_url').default('').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
